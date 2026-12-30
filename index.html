@@ -4,6 +4,7 @@
 		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
 		<title>V WebAssembly playground</title>
+		<link rel="icon" href="data:,">
 		<style>
 			:root {
 				color-scheme: light dark;
@@ -46,8 +47,40 @@
 			}
 			textarea { resize: vertical; }
 			pre { max-height: 600px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+			.canvas-panel {
+				margin-top: 20px;
+				padding: 16px;
+				border: 1px solid #bbc6d5;
+				border-radius: 8px;
+				background: #fff;
+			}
+			.canvas-header {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 10px;
+				align-items: center;
+				justify-content: space-between;
+				margin-bottom: 12px;
+			}
+			.canvas-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+			.canvas-telemetry {
+				font: 12px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+				color: #42546d;
+			}
+			#canvas {
+				display: block;
+				width: 100%;
+				max-width: 640px;
+				aspect-ratio: 16 / 10;
+				border-radius: 6px;
+				border: 1px solid #bbc6d5;
+				background: #090c12;
+				cursor: crosshair;
+				touch-action: none;
+			}
 			#status { min-height: 1.5em; margin: 16px 0 0; line-height: 1.5; }
 			.hint { font-size: 0.875rem; color: #52657d; }
+			[hidden] { display: none !important; }
 			noscript { display: block; margin-top: 20px; }
 			@media (max-width: 680px) {
 				main { padding: 24px 16px; }
@@ -57,7 +90,9 @@
 			}
 			@media (prefers-color-scheme: dark) {
 				:root { background: #111923; color: #e4edf7; }
-				select, button, textarea, pre { background: #1a2634; border-color: #4d6077; }
+				select, button, textarea, pre, .canvas-panel { background: #1a2634; border-color: #4d6077; }
+				.canvas-telemetry { color: #adbed3; }
+				#canvas { border-color: #4d6077; }
 				.hint { color: #adbed3; }
 			}
 		</style>
@@ -65,16 +100,20 @@
 	<body>
 		<main>
 			<h1>V WebAssembly playground</h1>
-			<p class="description">Edit V code and run it locally in your browser.</p>
+			<p class="description">Edit V code and run it locally in your browser, including freestanding zero-import WASM canvas modules.</p>
 			<div class="toolbar">
 				<label for="example">Example</label>
 				<select id="example">
 					<option value="hello">Hello world</option>
 					<option value="squares">Integer loop</option>
 					<option value="fibonacci">Fibonacci</option>
+					<option value="wave">Wave interference (freestanding V)</option>
+					<option value="fluid_soa">Fluid / Wave SoA (precompiled .wasm)</option>
 				</select>
 				<button id="run" type="button">Run</button>
 				<button id="stop" type="button" disabled>Stop</button>
+				<button id="load-wasm-btn" type="button">Load .wasm</button>
+				<input id="load-wasm" type="file" accept=".wasm,application/wasm" hidden>
 				<span class="hint" id="shortcut">Ctrl / Cmd + Enter to run</span>
 			</div>
 			<div class="panels">
@@ -91,6 +130,20 @@
 					<pre id="output" role="log" aria-live="polite" aria-label="Program output"></pre>
 				</section>
 			</div>
+			<section class="canvas-panel" id="canvas-panel" aria-labelledby="canvas-label" hidden>
+				<div class="canvas-header">
+					<div>
+						<h2 class="panel-label" id="canvas-label" style="margin-bottom:4px;">Canvas preview</h2>
+						<div class="canvas-telemetry" id="canvas-telemetry">Idle</div>
+					</div>
+					<div class="canvas-controls">
+						<button id="canvas-toggle" type="button" aria-pressed="false">Pause</button>
+						<button id="canvas-step" type="button">Step</button>
+						<button id="canvas-reset" type="button">Reset</button>
+					</div>
+				</div>
+				<canvas id="canvas" width="160" height="100" aria-label="WebAssembly canvas output"></canvas>
+			</section>
 			<p id="status" role="status">Ready. Choose an example or write your own program.</p>
 			<noscript>This playground requires JavaScript and WebAssembly.</noscript>
 		</main>
