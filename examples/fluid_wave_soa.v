@@ -1,4 +1,4 @@
-// Blood-inspired zero-allocation SoA freestanding V -> WASM wave & vorticity fluid simulation.
+// Zero-allocation SoA freestanding V -> WASM wave & vorticity fluid simulation.
 // Demonstrates linear-memory framebuffer rendering (`sim_fb_ptr`) with zero host imports.
 // Compile: v -gc none -b wasm -prod -o examples/fluid_wave_soa.wasm examples/fluid_wave_soa.v
 
