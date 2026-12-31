@@ -316,14 +316,31 @@ canvasReset?.addEventListener('click', () => {
 	updateCanvasTelemetry();
 });
 let pointerDown = false;
-function injectCanvasRipple(event) {
+let lastPointerNx = 0.5;
+let lastPointerNy = 0.5;
+function injectCanvasRipple(event, isInitial = false) {
 	if (!canvasSession || !canvas) return;
 	const rect = canvas.getBoundingClientRect();
 	if (!rect.width || !rect.height) return;
-	canvasSession.ripple(
-		(event.clientX - rect.left) / rect.width,
-		(event.clientY - rect.top) / rect.height,
-	);
+	const nx = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+	const ny = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+	if (isInitial) {
+		canvasSession.ripple(nx, ny, 2.8, 0.08);
+	} else {
+		const dist = Math.hypot(nx - lastPointerNx, ny - lastPointerNy);
+		const steps = Math.max(1, Math.min(12, Math.ceil(dist / 0.02)));
+		for (let i = 1; i <= steps; i++) {
+			const t = i / steps;
+			canvasSession.ripple(
+				lastPointerNx + (nx - lastPointerNx) * t,
+				lastPointerNy + (ny - lastPointerNy) * t,
+				1.8,
+				0.06,
+			);
+		}
+	}
+	lastPointerNx = nx;
+	lastPointerNy = ny;
 	if (canvasPaused) {
 		canvasSession.step(1);
 		canvasSession.render();
@@ -333,10 +350,10 @@ function injectCanvasRipple(event) {
 canvas?.addEventListener('pointerdown', (event) => {
 	pointerDown = true;
 	canvas.setPointerCapture?.(event.pointerId);
-	injectCanvasRipple(event);
+	injectCanvasRipple(event, true);
 });
 canvas?.addEventListener('pointermove', (event) => {
-	if (pointerDown) injectCanvasRipple(event);
+	if (pointerDown) injectCanvasRipple(event, false);
 });
 canvas?.addEventListener('pointerup', () => {
 	pointerDown = false;

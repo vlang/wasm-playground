@@ -93,18 +93,77 @@ export function createCanvasSession(instance, canvas, importsCount = 0) {
 		? exports.__v_canvas_height()
 		: (typeof exports.sim_height === 'function' ? exports.sim_height() : 100);
 
-	if (canvas) {
-		canvas.width = width;
-		canvas.height = height;
-	}
+	const hasDom = Boolean(canvas && typeof document !== 'undefined' && typeof document.createElement === 'function');
 	const ctx = canvas?.getContext('2d', { alpha: false }) ?? null;
-	let imageData = ctx ? ctx.createImageData(width, height) : null;
+	const simCanvas = hasDom ? document.createElement('canvas') : null;
+	const simCtx = simCanvas?.getContext('2d') ?? null;
+	const bloomCanvas = hasDom ? document.createElement('canvas') : null;
+	const bloomCtx = bloomCanvas?.getContext('2d') ?? null;
+	if (simCanvas) {
+		simCanvas.width = width;
+		simCanvas.height = height;
+	}
+	if (bloomCanvas) {
+		bloomCanvas.width = Math.max(64, width >> 1);
+		bloomCanvas.height = Math.max(40, height >> 1);
+	}
+	function syncDisplaySize() {
+		if (!hasDom || !canvas) return;
+		const rect = canvas.getBoundingClientRect?.();
+		const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+		const targetW = Math.max(320, Math.round(((rect && rect.width) || width * 4) * dpr));
+		const targetH = Math.max(200, Math.round(((rect && rect.height) || height * 4) * dpr));
+		if (canvas.width !== targetW || canvas.height !== targetH) {
+			canvas.width = targetW;
+			canvas.height = targetH;
+		}
+	}
+	if (canvas) {
+		if (hasDom) {
+			syncDisplaySize();
+			if (typeof ResizeObserver !== 'undefined') {
+				new ResizeObserver(() => {
+					syncDisplaySize();
+					if (imageData) composite();
+				}).observe(canvas);
+			}
+		} else {
+			canvas.width = width;
+			canvas.height = height;
+		}
+	}
+	let imageData = simCtx ? simCtx.createImageData(width, height) : (ctx ? ctx.createImageData(width, height) : null);
 	let pixelBuf = mode === 'pixel' ? new Uint32Array(width * height) : null;
 
 	const handle = typeof exports.sim_init === 'function' ? exports.sim_init(0) : 0;
 	const initialMemBytes = exports.memory.buffer.byteLength;
 	let tick = 0;
 	let lastStepMs = 0;
+
+	function composite() {
+		if (!ctx || !canvas || !simCanvas) return;
+		const dw = canvas.width;
+		const dh = canvas.height;
+		ctx.globalCompositeOperation = 'source-over';
+		ctx.globalAlpha = 1;
+		ctx.filter = 'none';
+		ctx.imageSmoothingEnabled = true;
+		ctx.imageSmoothingQuality = 'high';
+		ctx.drawImage(simCanvas, 0, 0, dw, dh);
+		if (bloomCtx && bloomCanvas && bloomCanvas.width > 0 && bloomCanvas.height > 0) {
+			bloomCtx.globalCompositeOperation = 'source-over';
+			bloomCtx.imageSmoothingEnabled = true;
+			bloomCtx.imageSmoothingQuality = 'medium';
+			bloomCtx.clearRect(0, 0, bloomCanvas.width, bloomCanvas.height);
+			bloomCtx.drawImage(simCanvas, 0, 0, bloomCanvas.width, bloomCanvas.height);
+			ctx.save();
+			ctx.globalCompositeOperation = 'screen';
+			ctx.globalAlpha = 0.28;
+			ctx.filter = 'blur(8px)';
+			ctx.drawImage(bloomCanvas, 0, 0, dw, dh);
+			ctx.restore();
+		}
+	}
 
 	function fbPointer() {
 		if (typeof exports.__v_canvas_fb === 'function') return exports.__v_canvas_fb(handle);
@@ -143,7 +202,12 @@ export function createCanvasSession(instance, canvas, importsCount = 0) {
 			const bytes = new Uint8ClampedArray(pixelBuf.buffer);
 			imageData.data.set(bytes);
 		}
-		ctx.putImageData(imageData, 0, 0);
+		if (simCtx) {
+			simCtx.putImageData(imageData, 0, 0);
+			composite();
+		} else {
+			ctx.putImageData(imageData, 0, 0);
+		}
 	}
 
 	function ripple(nx, ny, strength = 2.6, radius = 0.08) {
