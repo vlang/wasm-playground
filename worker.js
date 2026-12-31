@@ -1,6 +1,6 @@
-import { runWasm } from './runtime.mjs';
+import { detectCanvasMode, runWasm } from './runtime.mjs';
 
-const send = (type, fields = {}) => self.postMessage({ type, ...fields });
+const send = (type, fields = {}, transfer = []) => self.postMessage({ type, ...fields }, transfer);
 
 // Emscripten preload failures can reject outside the compiler factory's promise.
 self.addEventListener('unhandledrejection', (event) => {
@@ -45,8 +45,18 @@ self.onmessage = async ({ data }) => {
 			'-b', 'wasm', '-o', '/playground/main.wasm', '/playground/main.v',
 		]);
 		if (result !== 0) throw new Error(`Compilation failed (exit code ${result}).`);
-		const bytes = compiler.FS.readFile('/playground/main.wasm');
+		const wasmView = compiler.FS.readFile('/playground/main.wasm');
+		const bytes = new Uint8Array(wasmView);
+		const module = await WebAssembly.compile(bytes);
+		const hasCanvas = detectCanvasMode(
+			Object.fromEntries(WebAssembly.Module.exports(module).map((e) => [e.name, () => {}])),
+		);
 		send('status', { message: 'Running…' });
+		if (hasCanvas) {
+			// The canvas session runs _start when it instantiates the module.
+			send('canvas', { bytes: bytes.buffer }, [bytes.buffer]);
+			return;
+		}
 		let output = '';
 		const flush = () => {
 			if (output) send('output', { text: output });

@@ -8,20 +8,20 @@
   "native_builder_command": "./v -gc none -no-parallel -no-prealloc -compile-backend wasm -cc clang -o ./v-playground-builder vlib/v/v.v",
   "assets": {
     "index.html": {
-      "sha256": "3207c125dd1e12faa94a4b63bbad3c5e7ca5cc8b2be3064ec6ce04ad5428368f",
-      "bytes": 3576
+      "sha256": "b4fc06cb19ff79d03b835515902be5af26fbaac67919047bb3726bdb9592bab5",
+      "bytes": 5520
     },
     "playground.js": {
-      "sha256": "657f388d3f38b4bd166e2ff9c6ee06b09e5d2c84429a76a843690cba9c109591",
-      "bytes": 2723
+      "sha256": "f5e522ca8f31801f8ac8cad1c19763d7ec67efeb7778007ba10890eb98e735b0",
+      "bytes": 10716
     },
     "worker.js": {
-      "sha256": "6c3abde2b5e6c0fb19a0bac5ff66bd095024adc8a022f1ef1e39e86fe00a200e",
-      "bytes": 2375
+      "sha256": "acccb49a581b84f428f572fef7bb708d18d3c852847eecf6509c941acf8a6baa",
+      "bytes": 2811
     },
     "runtime.mjs": {
-      "sha256": "83c3087f77a3d4d343890926151cc5ad0ba79e5eb1c2cf2468a193308c2f3b54",
-      "bytes": 1840
+      "sha256": "d9933423ce3b12623990cf74f6abb9d271f485ea3b819b32c47f848dacdef8d9",
+      "bytes": 8672
     },
     "build/compiler.mjs": {
       "sha256": "c17c7784e6259bba87c556b9c1703d005a5318a9a202f4e589bf951d647778eb",
@@ -34,6 +34,14 @@
     "build/compiler.data": {
       "sha256": "4caa507b50f9b67ba3e8a03b484cf6bd2e3bcf0dac1d10547e87d58d7450cf32",
       "bytes": 1140480
+    },
+    "examples/fluid_wave_soa.v": {
+      "sha256": "0cbddb304cac5125ff0cf59c4db89dc04bc140b6ec244430511744976af4a62b",
+      "bytes": 8330
+    },
+    "examples/fluid_wave_soa.wasm": {
+      "sha256": "23e036954b940b16dd1c46e73f0067df85b32ef61acbcfa06042cd7f200ccc9e",
+      "bytes": 14588
     }
   }
 }
