@@ -56,7 +56,7 @@ export async function instantiateWasm(bytes, onOutput = () => {}) {
 	const importObject = moduleImports.length === 0 ? {} : (needsWasi ? wasiImports : {});
 	instance = await WebAssembly.instantiate(module, importObject);
 	if (!(instance.exports.memory instanceof WebAssembly.Memory)) {
-		throw new Error('The compiled program must export WebAssembly memory.');
+		throw new Error('The compiled program must export memory and a _start function (or canvas bridge exports).');
 	}
 	const canvasMode = detectCanvasMode(instance.exports);
 	const flushOutput = () => {
@@ -118,14 +118,16 @@ export function createCanvasSession(instance, canvas, importsCount = 0) {
 			canvas.height = targetH;
 		}
 	}
+	let observer;
 	if (canvas) {
 		if (hasDom) {
 			syncDisplaySize();
 			if (typeof ResizeObserver !== 'undefined') {
-				new ResizeObserver(() => {
+				observer = new ResizeObserver(() => {
 					syncDisplaySize();
 					if (imageData) composite();
-				}).observe(canvas);
+				});
+				observer.observe(canvas);
 			}
 		} else {
 			canvas.width = width;
@@ -245,5 +247,5 @@ export function createCanvasSession(instance, canvas, importsCount = 0) {
 	if (mode === 'pixel') step(1);
 	render();
 
-	return { mode, width, height, step, render, ripple, reset, getMetrics };
+	return { mode, width, height, step, render, ripple, reset, getMetrics, dispose: () => observer?.disconnect() };
 }

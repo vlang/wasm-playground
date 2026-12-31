@@ -99,6 +99,7 @@ fn main() {
 
 let worker = null;
 let canvasSession = null;
+let runId = 0;
 let canvasRaf = 0;
 let canvasPaused = reducedMotion.matches;
 
@@ -107,7 +108,10 @@ function stopCanvas() {
 		cancelAnimationFrame(canvasRaf);
 		canvasRaf = 0;
 	}
+	canvasSession?.dispose();
 	canvasSession = null;
+	stop.disabled = true;
+	runId++;
 }
 
 function updateCanvasTelemetry() {
@@ -133,14 +137,16 @@ function tickCanvas() {
 	canvasRaf = requestAnimationFrame(tickCanvas);
 }
 
-async function startWasmModule(bytes, label = 'WASM module') {
-	stopCanvas();
+async function startWasmModule(bytes, label, id) {
+	if (id !== runId) return;
 	let outputChunks = '';
 	const { instance, imports, canvasMode } = await runWasm(bytes, (text) => {
+		if (id !== runId) return;
 		outputChunks += text;
 		output.textContent += text;
 		output.scrollTop = output.scrollHeight;
 	});
+	if (id !== runId) return;
 	if (canvasMode) {
 		canvasPanel.hidden = false;
 		canvasSession = createCanvasSession(instance, canvas, imports.length);
@@ -166,7 +172,7 @@ function finish(message) {
 		worker = null;
 	}
 	run.disabled = false;
-	stop.disabled = true;
+	stop.disabled = !canvasSession;
 	example.disabled = false;
 	if (loadWasmBtn) loadWasmBtn.disabled = false;
 	status.textContent = message;
@@ -185,13 +191,7 @@ async function loadFluidPresetSource() {
 	return examples.fluid_soa;
 }
 
-async function runSource() {
-	if (worker) return;
-	if (!source.value.trim()) {
-		status.textContent = 'Write a V program before running.';
-		source.focus();
-		return;
-	}
+function beginRun() {
 	stopCanvas();
 	canvasPanel.hidden = true;
 	output.textContent = '';
@@ -200,16 +200,28 @@ async function runSource() {
 	example.disabled = true;
 	if (loadWasmBtn) loadWasmBtn.disabled = true;
 
+	return runId;
+}
+
+async function runSource() {
+	if (run.disabled) return;
+	if (!source.value.trim()) {
+		status.textContent = 'Write a V program before running.';
+		source.focus();
+		return;
+	}
+	const id = beginRun();
 	if (example.value === 'fluid_soa' && examples.fluid_soa && source.value === examples.fluid_soa) {
 		try {
 			status.textContent = 'Loading freestanding SoA WASM…';
 			const res = await fetch('./examples/fluid_wave_soa.wasm');
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const bytes = new Uint8Array(await res.arrayBuffer());
-			await startWasmModule(bytes, 'fluid_wave_soa.wasm');
+			await startWasmModule(bytes, 'fluid_wave_soa.wasm', id);
+			if (id !== runId) return;
 			finish('Running freestanding SoA fluid simulation.');
 		} catch (error) {
-			fail(`Could not run freestanding fluid WASM: ${error.message}`);
+			if (id === runId) fail(`Could not run freestanding fluid WASM: ${error.message}`);
 		}
 		return;
 	}
@@ -231,10 +243,11 @@ async function runSource() {
 				case 'canvas': {
 					try {
 						const bytes = new Uint8Array(data.bytes);
-						await startWasmModule(bytes, 'compiled WASM');
+						await startWasmModule(bytes, 'compiled WASM', id);
+						if (id !== runId) return;
 						finish('Running canvas.');
 					} catch (error) {
-						fail(error.message || String(error));
+						if (id === runId) fail(error.message || String(error));
 					}
 					break;
 				}
@@ -281,14 +294,15 @@ stop.addEventListener('click', () => {
 loadWasmBtn?.addEventListener('click', () => loadWasmInput?.click());
 loadWasmInput?.addEventListener('change', async () => {
 	const file = loadWasmInput.files?.[0];
-	if (!file) return;
-	output.textContent = '';
+	if (!file || run.disabled) return;
+	const id = beginRun();
 	try {
 		const bytes = new Uint8Array(await file.arrayBuffer());
-		await startWasmModule(bytes, file.name);
-		status.textContent = `Loaded ${file.name}.`;
+		await startWasmModule(bytes, file.name, id);
+		if (id !== runId) return;
+		finish(`Loaded ${file.name}.`);
 	} catch (error) {
-		fail(`Could not load ${file.name}: ${error.message}`);
+		if (id === runId) fail(`Could not load ${file.name}: ${error.message}`);
 	} finally {
 		loadWasmInput.value = '';
 	}

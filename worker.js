@@ -52,6 +52,11 @@ self.onmessage = async ({ data }) => {
 			Object.fromEntries(WebAssembly.Module.exports(module).map((e) => [e.name, () => {}])),
 		);
 		send('status', { message: 'Running…' });
+		if (hasCanvas) {
+			// The canvas session runs _start when it instantiates the module.
+			send('canvas', { bytes: bytes.buffer }, [bytes.buffer]);
+			return;
+		}
 		let output = '';
 		const flush = () => {
 			if (output) send('output', { text: output });
@@ -65,11 +70,7 @@ self.onmessage = async ({ data }) => {
 		} finally {
 			flush();
 		}
-		if (hasCanvas) {
-			send('canvas', { bytes: bytes.buffer }, [bytes.buffer]);
-		} else {
-			send('done');
-		}
+		send('done');
 	} catch (error) {
 		send('error', { message: error.message || String(error) });
 	}
